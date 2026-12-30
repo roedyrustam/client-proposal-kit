@@ -25,10 +25,15 @@
   ],
   "discount_percent": 0,
   "tax_percent": 0,
+  "tax_label": "PPN",
+  "withholding_tax_percent": 0,
+  "withholding_tax_label": "PPh 23",
   "payment_info": {
     "bank": "BCA",
     "account_number": "1234567890",
-    "account_name": "Nama Freelancer"
+    "account_name": "Nama Freelancer",
+    "qris_note": "",
+    "payment_url": ""
   },
   "notes": "Mohon sertakan nomor invoice pada berita transfer. Terima kasih atas kerja samanya!"
 }

@@ -74,6 +74,74 @@ def round_price(amount: float, step: int) -> int:
     return int(round(amount / step) * step)
 
 
+def parse_tier_multipliers(raw: str) -> list[float]:
+    parts = [p.strip() for p in raw.split(",") if p.strip()]
+    if len(parts) != 3:
+        raise argparse.ArgumentTypeError(
+            "Format --tier-multipliers harus tepat 3 angka dipisah koma, mis. 0.8,1.0,1.35."
+        )
+    try:
+        vals = [float(p) for p in parts]
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(
+            "Setiap pengali paket harus berupa angka positif."
+        ) from exc
+    if any(v <= 0 for v in vals):
+        raise argparse.ArgumentTypeError("Setiap pengali paket harus > 0.")
+    return vals
+
+
+def build_invoice_payload(
+    estimate: dict,
+    termin_index: int = 1,
+    invoice_number: str = "INV-2026-001",
+    client_name: str = "[NAMA_KLIEN]",
+    project_title: str = "[JUDUL_PROYEK]",
+) -> dict:
+    milestones = estimate.get("milestones", [])
+    if not milestones:
+        raise ValueError("Tidak ada skema termin untuk diekspor ke invoice.")
+    idx = max(1, min(termin_index, len(milestones)))
+    chosen = milestones[idx - 1]
+    return {
+        "invoice_number": invoice_number,
+        "issue_date": "[YYYY-MM-DD]",
+        "due_date": "[YYYY-MM-DD]",
+        "status": "UNPAID",
+        "currency": estimate.get("currency", "IDR"),
+        "accent_color": "#1e40af",
+        "from": {
+            "name": "[NAMA_FREELANCER / STUDIO]",
+            "email": "[EMAIL_ANDA]",
+            "phone": "[NO_WA]",
+            "address": "[KOTA, INDONESIA]",
+        },
+        "to": {
+            "name": client_name,
+            "email": "[EMAIL_KLIEN]",
+            "address": "[ALAMAT_KLIEN]",
+        },
+        "items": [
+            {
+                "description": f"Termin {chosen['termin']} ({chosen['percent']:g}%) — {project_title}",
+                "qty": 1,
+                "unit_price": chosen["amount"],
+            }
+        ],
+        "discount_percent": 0,
+        "tax_percent": 0,
+        "tax_label": "PPN",
+        "withholding_tax_percent": 0,
+        "withholding_tax_label": "PPh 23",
+        "payment_info": {
+            "bank": "[NAMA_BANK]",
+            "account_number": "[NOMOR_REKENING]",
+            "account_name": "[ATAS_NAMA]",
+        },
+        "notes": "Mohon sertakan nomor invoice pada berita transfer.",
+    }
+
+
 def calculate_estimate(
     rate: float,
     items: list[tuple[str, float]],
@@ -81,17 +149,19 @@ def calculate_estimate(
     rush_pct: float = 0.0,
     tax_pct: float = 0.0,
     discount_pct: float = 0.0,
+    pph23_pct: float = 0.0,
     split: list[float] | None = None,
     currency: str = "IDR",
     include_tiers: bool = False,
+    tier_multipliers: list[float] | None = None,
     round_step: int = 1,
 ) -> dict:
     if rate < 0:
         raise ValueError("Tarif per jam tidak boleh negatif.")
-    if buffer_pct < 0 or rush_pct < 0 or tax_pct < 0 or discount_pct < 0:
-        raise ValueError("Persentase buffer/rush/tax/discount tidak boleh negatif.")
-    if discount_pct >= 100:
-        raise ValueError("Diskon harus kurang dari 100%.")
+    if buffer_pct < 0 or rush_pct < 0 or tax_pct < 0 or discount_pct < 0 or pph23_pct < 0:
+        raise ValueError("Persentase buffer/rush/tax/discount/pph23 tidak boleh negatif.")
+    if discount_pct >= 100 or pph23_pct >= 100:
+        raise ValueError("Diskon dan PPh 23 harus kurang dari 100%.")
 
     split = split or [50.0, 50.0]
 
@@ -110,7 +180,8 @@ def calculate_estimate(
     discount_amount = base_before_discount * (discount_pct / 100.0)
     pre_tax_total = base_before_discount - discount_amount
     tax_amount = pre_tax_total * (tax_pct / 100.0)
-    grand_total = round_price(pre_tax_total + tax_amount, round_step)
+    pph23_amount = pre_tax_total * (pph23_pct / 100.0)
+    grand_total = round_price(pre_tax_total + tax_amount - pph23_amount, round_step)
 
     result = {
         "currency": currency.upper(),
@@ -126,15 +197,18 @@ def calculate_estimate(
         "discount_amount": round(discount_amount),
         "tax_percent": tax_pct,
         "tax_amount": round(tax_amount),
+        "pph23_percent": pph23_pct,
+        "pph23_amount": round(pph23_amount),
         "grand_total": grand_total,
         "milestones": compute_milestones(grand_total, split),
     }
 
     if include_tiers:
+        mults = tier_multipliers or [0.80, 1.00, 1.35]
         tier_defs = [
-            ("Starter (Essential)", 0.80, "Scope inti paling ramping untuk kebutuhan dasar."),
-            ("Pro (Recommended)", 1.00, "Solusi lengkap sesuai brief utama & target bisnis."),
-            ("Premium (Growth)", 1.35, "Solusi lengkap + optimasi lanjutan & dukungan prioritas."),
+            ("Starter (Essential)", mults[0], "Scope inti paling ramping untuk kebutuhan dasar."),
+            ("Pro (Recommended)", mults[1], "Solusi lengkap sesuai brief utama & target bisnis."),
+            ("Premium (Growth)", mults[2], "Solusi lengkap + optimasi lanjutan & dukungan prioritas."),
         ]
         result["tiers"] = [
             {
@@ -164,11 +238,19 @@ def main() -> int:
     parser.add_argument("--buffer", type=float, default=20.0, help="Buffer risiko dalam persen (default: 20).")
     parser.add_argument("--rush", type=float, default=0.0, help="Biaya mendesak/rush fee dalam persen (default: 0).")
     parser.add_argument("--discount", type=float, default=0.0, help="Diskon dalam persen (default: 0).")
-    parser.add_argument("--tax", type=float, default=0.0, help="Pajak tambahan dalam persen (default: 0).")
+    parser.add_argument("--tax", type=float, default=0.0, help="Pajak tambahan/PPN dalam persen (default: 0).")
+    parser.add_argument("--pph23", type=float, default=0.0, help="Potongan PPh 23 dalam persen (default: 0).")
     parser.add_argument("--split", type=parse_split, default=[50.0, 50.0], help="Persentase termin dipisah koma (default: 50,50).")
     parser.add_argument("--currency", type=str, default="IDR", help="Kode mata uang (default: IDR).")
     parser.add_argument("--tiers", action="store_true", help="Tampilkan rekomendasi paket 3-tier (Starter/Pro/Premium).")
+    parser.add_argument(
+        "--tier-multipliers",
+        type=parse_tier_multipliers,
+        default=[0.80, 1.00, 1.35],
+        help="Pengali 3-tier kustom dipisah koma (default: 0.8,1.0,1.35).",
+    )
     parser.add_argument("--round-to", type=int, default=1, help="Bulatkan total ke kelipatan tertentu (mis. 50000).")
+    parser.add_argument("--save-invoice", type=str, default="", help="Simpan draft JSON invoice Termin 1 ke path file.")
     parser.add_argument("--json", action="store_true", help="Tampilkan output dalam format JSON.")
 
     args = parser.parse_args()
@@ -181,11 +263,20 @@ def main() -> int:
             rush_pct=args.rush,
             tax_pct=args.tax,
             discount_pct=args.discount,
+            pph23_pct=args.pph23,
             split=args.split,
             currency=args.currency,
             include_tiers=args.tiers,
+            tier_multipliers=args.tier_multipliers,
             round_step=args.round_to,
         )
+        if args.save_invoice:
+            from pathlib import Path
+            payload = build_invoice_payload(result, termin_index=1)
+            Path(args.save_invoice).write_text(
+                json.dumps(payload, indent=2, ensure_ascii=False),
+                encoding="utf-8",
+            )
     except ValueError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
@@ -210,8 +301,12 @@ def main() -> int:
     if result["discount_percent"]:
         print(f"- Diskon ({result['discount_percent']:g}%)            : -{format_currency(result['discount_amount'], cur)}")
     if result["tax_percent"]:
-        print(f"- Pajak ({result['tax_percent']:g}%)             : {format_currency(result['tax_amount'], cur)}")
+        print(f"- Pajak / PPN ({result['tax_percent']:g}%)      : {format_currency(result['tax_amount'], cur)}")
+    if result["pph23_percent"]:
+        print(f"- Potongan PPh 23 ({result['pph23_percent']:g}%)  : -{format_currency(result['pph23_amount'], cur)}")
     print(f"- TOTAL INVESTASI          : {format_currency(result['grand_total'], cur)}")
+    if args.save_invoice:
+        print(f"\nDraft invoice Termin 1 disimpan ke: {args.save_invoice}")
 
     print("\nSkema Termin:")
     for m in result["milestones"]:

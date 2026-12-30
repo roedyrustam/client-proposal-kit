@@ -102,10 +102,64 @@ class TestClientProposalKit(unittest.TestCase):
             "invoice_number": "INV-<XSS>",
             "items": [{"description": "<b>Test</b>", "qty": 1, "unit_price": 100000}],
             "notes": "<script>alert(1)</script>",
+            "payment_info": {"payment_url": "javascript:alert(1)"},
         }
         out_html = invoice_mod.render_invoice_html(data)
         self.assertNotIn("<script>alert(1)</script>", out_html)
         self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", out_html)
+        self.assertNotIn('href="javascript:', out_html)
+
+    def test_render_invoice_pph23_terbilang_and_overdue(self) -> None:
+        data = {
+            "invoice_number": "INV-2026-002",
+            "status": "OVERDUE",
+            "currency": "IDR",
+            "items": [{"description": "Jasa Konsultasi", "qty": 1, "unit_price": 1000000}],
+            "tax_percent": 11,
+            "withholding_tax_percent": 2,
+            "payment_info": {
+                "bank": "BCA",
+                "qris_note": "Scan QRIS di lampiran",
+                "payment_url": "https://pay.example.com/inv-002",
+            },
+        }
+        out_html = invoice_mod.render_invoice_html(data)
+        self.assertIn("OVERDUE", out_html)
+        self.assertIn("PPN (11%)", out_html)
+        self.assertIn("Potongan PPh 23 (2%)", out_html)
+        self.assertIn("Rp1.090.000", out_html)
+        self.assertIn("Satu Juta Sembilan Puluh Ribu Rupiah", out_html)
+        self.assertIn("https://pay.example.com/inv-002", out_html)
+        self.assertIn("Scan QRIS di lampiran", out_html)
+
+    def test_calc_estimate_pph23_custom_tiers_and_invoice_payload(self) -> None:
+        res = calc_mod.calculate_estimate(
+            rate=100000,
+            items=[("Dev", 10)],
+            buffer_pct=0,
+            tax_pct=11,
+            pph23_pct=2,
+            split=[50, 50],
+            include_tiers=True,
+            tier_multipliers=[0.75, 1.0, 1.5],
+        )
+        self.assertEqual(res["tax_amount"], 110000)
+        self.assertEqual(res["pph23_amount"], 20000)
+        self.assertEqual(res["grand_total"], 1090000)
+        self.assertEqual(res["tiers"][0]["total"], 817500)
+        self.assertEqual(res["tiers"][2]["total"], 1635000)
+        payload = calc_mod.build_invoice_payload(res, termin_index=1, client_name="PT Uji", project_title="API")
+        self.assertEqual(payload["to"]["name"], "PT Uji")
+        self.assertEqual(payload["items"][0]["unit_price"], 545000)
+
+    def test_render_proposal_checklist_and_subtitle(self) -> None:
+        cr_path = ROOT / "skills/change-request/resources/change-request-template.md"
+        md = cr_path.read_text(encoding="utf-8")
+        title, body = proposal_mod.markdown_to_html_body(md)
+        doc = proposal_mod.render_document(title, body, subtitle="Dokumen Adendum")
+        self.assertIn('class="task-item"', doc)
+        self.assertIn('type="checkbox"', doc)
+        self.assertIn("Dokumen Adendum", doc)
 
 
 if __name__ == "__main__":

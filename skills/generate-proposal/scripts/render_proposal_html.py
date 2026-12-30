@@ -113,7 +113,7 @@ def markdown_to_html_body(md: str) -> tuple[str, str]:
             out.append("</tbody></table>")
             continue
 
-        # Unordered list
+        # Unordered list & task checklist (- [ ] / - [x])
         ul_match = re.match(r"^[-*]\s+(.+)$", stripped)
         if ul_match:
             if in_ol:
@@ -122,7 +122,16 @@ def markdown_to_html_body(md: str) -> tuple[str, str]:
             if not in_ul:
                 out.append("<ul>")
                 in_ul = True
-            out.append(f"<li>{render_inline(ul_match.group(1))}</li>")
+            item_text = ul_match.group(1)
+            cb_match = re.match(r"^\[([ xX])\]\s+(.+)$", item_text)
+            if cb_match:
+                checked = " checked" if cb_match.group(1).lower() == "x" else ""
+                out.append(
+                    f'<li class="task-item"><input type="checkbox" disabled{checked} /> '
+                    f'{render_inline(cb_match.group(2))}</li>'
+                )
+            else:
+                out.append(f"<li>{render_inline(item_text)}</li>")
             i += 1
             continue
 
@@ -155,8 +164,15 @@ def markdown_to_html_body(md: str) -> tuple[str, str]:
     return title, "\n".join(out)
 
 
-def render_document(title: str, body_html: str, accent: str = "#1e40af") -> str:
+def render_document(
+    title: str,
+    body_html: str,
+    accent: str = "#1e40af",
+    subtitle: str = "",
+) -> str:
     safe_title = html.escape(title)
+    safe_accent = html.escape(accent, quote=True)
+    subtitle_html = f'<div class="doc-subtitle">{html.escape(subtitle)}</div>' if subtitle else ""
     return f"""<!DOCTYPE html>
 <html lang="id">
 <head>
@@ -165,7 +181,7 @@ def render_document(title: str, body_html: str, accent: str = "#1e40af") -> str:
   <title>{safe_title}</title>
   <style>
     :root {{
-      --accent: {accent};
+      --accent: {safe_accent};
       --text: #1f2937;
       --muted: #6b7280;
       --border: #e5e7eb;
@@ -210,6 +226,25 @@ def render_document(title: str, body_html: str, accent: str = "#1e40af") -> str:
     p {{ margin: 8px 0 12px; }}
     ul, ol {{ margin: 8px 0 16px; padding-left: 22px; }}
     li {{ margin-bottom: 6px; }}
+    li.task-item {{
+      list-style: none;
+      margin-left: -20px;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+    }}
+    li.task-item input[type="checkbox"] {{
+      margin-top: 4px;
+      accent-color: var(--accent);
+    }}
+    .doc-subtitle {{
+      font-size: 13px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent);
+      margin-bottom: 10px;
+    }}
     hr {{
       border: 0;
       border-top: 1px solid var(--border);
@@ -251,6 +286,7 @@ def render_document(title: str, body_html: str, accent: str = "#1e40af") -> str:
 </head>
 <body>
   <main class="page">
+    {subtitle_html}
     {body_html}
   </main>
 </body>
@@ -263,6 +299,7 @@ def main() -> int:
     parser.add_argument("input", type=Path, help="Path file proposal Markdown (.md).")
     parser.add_argument("-o", "--output", type=Path, help="Path file HTML output.")
     parser.add_argument("--accent", type=str, default="#1e40af", help="Warna aksen hex (default: #1e40af).")
+    parser.add_argument("--subtitle", type=str, default="", help="Label header opsional di atas judul dokumen.")
     args = parser.parse_args()
 
     if not args.input.exists():
@@ -271,7 +308,7 @@ def main() -> int:
 
     md_text = args.input.read_text(encoding="utf-8")
     title, body_html = markdown_to_html_body(md_text)
-    full_html = render_document(title, body_html, accent=args.accent)
+    full_html = render_document(title, body_html, accent=args.accent, subtitle=args.subtitle)
 
     output_path = args.output or args.input.with_suffix(".html")
     output_path.write_text(full_html, encoding="utf-8")

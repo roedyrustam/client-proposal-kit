@@ -18,6 +18,51 @@ def format_currency(amount: float, currency: str) -> str:
     return f"{currency.upper()} {formatted}"
 
 
+def _terbilang_id(n: int) -> str:
+    if n < 0:
+        return "Minus " + _terbilang_id(-n)
+    satuan = [
+        "", "Satu", "Dua", "Tiga", "Empat", "Lima",
+        "Enam", "Tujuh", "Delapan", "Sembilan", "Sepuluh", "Sebelas",
+    ]
+    if n < 12:
+        return satuan[n]
+    if n < 20:
+        return f"{satuan[n - 10]} Belas"
+    if n < 100:
+        sisa = _terbilang_id(n % 10)
+        return f"{satuan[n // 10]} Puluh" + (f" {sisa}" if sisa else "")
+    if n < 200:
+        sisa = _terbilang_id(n - 100)
+        return "Seratus" + (f" {sisa}" if sisa else "")
+    if n < 1000:
+        sisa = _terbilang_id(n % 100)
+        return f"{satuan[n // 100]} Ratus" + (f" {sisa}" if sisa else "")
+    if n < 2000:
+        sisa = _terbilang_id(n - 1000)
+        return "Seribu" + (f" {sisa}" if sisa else "")
+    if n < 1_000_000:
+        sisa = _terbilang_id(n % 1000)
+        return f"{_terbilang_id(n // 1000)} Ribu" + (f" {sisa}" if sisa else "")
+    if n < 1_000_000_000:
+        sisa = _terbilang_id(n % 1_000_000)
+        return f"{_terbilang_id(n // 1_000_000)} Juta" + (f" {sisa}" if sisa else "")
+    if n < 1_000_000_000_000:
+        sisa = _terbilang_id(n % 1_000_000_000)
+        return f"{_terbilang_id(n // 1_000_000_000)} Miliar" + (f" {sisa}" if sisa else "")
+    sisa = _terbilang_id(n % 1_000_000_000_000)
+    return f"{_terbilang_id(n // 1_000_000_000_000)} Triliun" + (f" {sisa}" if sisa else "")
+
+
+def format_terbilang(amount: float, currency: str) -> str:
+    rounded = round(amount)
+    if currency.upper() != "IDR":
+        return ""
+    if rounded == 0:
+        return "Nol Rupiah"
+    return f"{_terbilang_id(rounded)} Rupiah"
+
+
 def compute_invoice_totals(data: dict) -> dict:
     items = data.get("items", [])
     if not items:
@@ -43,15 +88,19 @@ def compute_invoice_totals(data: dict) -> dict:
 
     discount_pct = float(data.get("discount_percent", 0))
     tax_pct = float(data.get("tax_percent", 0))
+    withholding_pct = float(data.get("withholding_tax_percent", 0))
     if discount_pct < 0 or discount_pct >= 100:
         raise ValueError("discount_percent harus berada di rentang 0..99.")
     if tax_pct < 0:
         raise ValueError("tax_percent tidak boleh negatif.")
+    if withholding_pct < 0 or withholding_pct >= 100:
+        raise ValueError("withholding_tax_percent harus berada di rentang 0..99.")
 
     discount_amount = subtotal * (discount_pct / 100.0)
     taxable = subtotal - discount_amount
     tax_amount = taxable * (tax_pct / 100.0)
-    grand_total = round(taxable + tax_amount)
+    withholding_amount = taxable * (withholding_pct / 100.0)
+    grand_total = round(taxable + tax_amount - withholding_amount)
 
     return {
         "items": rendered_items,
@@ -60,6 +109,8 @@ def compute_invoice_totals(data: dict) -> dict:
         "discount_amount": round(discount_amount),
         "tax_percent": tax_pct,
         "tax_amount": round(tax_amount),
+        "withholding_tax_percent": withholding_pct,
+        "withholding_tax_amount": round(withholding_amount),
         "grand_total": grand_total,
     }
 
@@ -71,7 +122,14 @@ def render_invoice_html(data: dict) -> str:
     issue_date = html.escape(str(data.get("issue_date", "")))
     due_date = html.escape(str(data.get("due_date", "")))
     status = str(data.get("status", "UNPAID")).upper()
-    status_class = "paid" if status == "PAID" else ("partial" if status == "PARTIAL" else "unpaid")
+    status_map = {
+        "PAID": "paid",
+        "PARTIAL": "partial",
+        "OVERDUE": "overdue",
+    }
+    status_class = status_map.get(status, "unpaid")
+    tax_label = html.escape(str(data.get("tax_label", "PPN")))
+    withholding_label = html.escape(str(data.get("withholding_tax_label", "PPh 23")))
 
     sender = data.get("from", {})
     client = data.get("to", {})
@@ -102,21 +160,47 @@ def render_invoice_html(data: dict) -> str:
     tax_row = ""
     if totals["tax_percent"] > 0:
         tax_row = (
-            f'<tr><td>Pajak ({totals["tax_percent"]:g}%)</td>'
+            f'<tr><td>{tax_label} ({totals["tax_percent"]:g}%)</td>'
             f'<td class="num">{format_currency(totals["tax_amount"], currency)}</td></tr>'
         )
 
+    withholding_row = ""
+    if totals["withholding_tax_percent"] > 0:
+        withholding_row = (
+            f'<tr><td>Potongan {withholding_label} ({totals["withholding_tax_percent"]:g}%)</td>'
+            f'<td class="num">-{format_currency(totals["withholding_tax_amount"], currency)}</td></tr>'
+        )
+
+    terbilang_text = format_terbilang(totals["grand_total"], currency)
+    terbilang_block = (
+        f'<div class="terbilang"><strong>Terbilang:</strong> <em>{html.escape(terbilang_text)}</em></div>'
+        if terbilang_text
+        else ""
+    )
+
     payment_block = ""
     if payment:
+        lines = []
         bank = html.escape(str(payment.get("bank", "")))
         acc_no = html.escape(str(payment.get("account_number", "")))
         acc_name = html.escape(str(payment.get("account_name", "")))
+        qris_note = html.escape(str(payment.get("qris_note", "")))
+        raw_url = str(payment.get("payment_url", "")).strip()
+        if bank:
+            lines.append(f"<strong>Bank:</strong> {bank}")
+        if acc_no:
+            lines.append(f"<strong>No. Rekening:</strong> {acc_no}")
+        if acc_name:
+            lines.append(f"<strong>Atas Nama:</strong> {acc_name}")
+        if qris_note:
+            lines.append(f"<strong>QRIS / E-Wallet:</strong> {qris_note}")
+        if raw_url.startswith(("https://", "http://")):
+            safe_url = html.escape(raw_url, quote=True)
+            lines.append(f'<strong>Link Pembayaran:</strong> <a href="{safe_url}">{safe_url}</a>')
         payment_block = f"""
         <div class="box">
           <h3>Instruksi Pembayaran</h3>
-          <p><strong>Bank:</strong> {bank}<br />
-          <strong>No. Rekening:</strong> {acc_no}<br />
-          <strong>Atas Nama:</strong> {acc_name}</p>
+          <p>{"<br />".join(lines)}</p>
         </div>"""
 
     notes_block = f'<p class="notes"><strong>Catatan:</strong> {notes}</p>' if notes else ""
@@ -178,7 +262,17 @@ def render_invoice_html(data: dict) -> str:
     }}
     .badge.paid {{ background: #dcfce7; color: #166534; }}
     .badge.partial {{ background: #fef3c7; color: #92400e; }}
+    .badge.overdue {{ background: #991b1b; color: #fff; }}
     .badge.unpaid {{ background: #fee2e2; color: #991b1b; }}
+    .terbilang {{
+      background: #eff6ff;
+      border-left: 3px solid var(--accent);
+      padding: 8px 12px;
+      font-size: 13px;
+      color: #1e3a8a;
+      margin: -12px 0 20px;
+      border-radius: 0 6px 6px 0;
+    }}
     .parties {{
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -296,10 +390,12 @@ def render_invoice_html(data: dict) -> str:
         <tr><td>Subtotal</td><td class="num">{format_currency(totals["subtotal"], currency)}</td></tr>
         {discount_row}
         {tax_row}
+        {withholding_row}
         <tr class="total"><td>Total Tagihan</td><td class="num">{format_currency(totals["grand_total"], currency)}</td></tr>
       </table>
     </div>
 
+    {terbilang_block}
     {payment_block}
     {notes_block}
   </main>

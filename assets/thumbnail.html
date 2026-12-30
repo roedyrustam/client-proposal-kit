@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Client Proposal Kit — Thumbnail</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1280px;
+    height: 720px;
+    overflow: hidden;
+    font-family: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+    background: #0b1120;
+    color: #f8fafc;
+  }
+  .canvas {
+    position: relative;
+    width: 1280px;
+    height: 720px;
+    background:
+      radial-gradient(900px 600px at 18% 20%, rgba(30, 64, 175, 0.55), transparent 65%),
+      radial-gradient(700px 520px at 88% 82%, rgba(16, 185, 129, 0.22), transparent 60%),
+      linear-gradient(135deg, #0b1120 0%, #0f172a 55%, #111c3a 100%);
+    padding: 64px 72px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 48px;
+  }
+  .grid {
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(148, 163, 184, 0.06) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(148, 163, 184, 0.06) 1px, transparent 1px);
+    background-size: 40px 40px;
+    mask-image: radial-gradient(ellipse 80% 80% at 50% 50%, #000 35%, transparent 100%);
+    pointer-events: none;
+  }
+
+  /* Left copy column */
+  .left {
+    position: relative;
+    z-index: 2;
+    width: 500px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+  .brand-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .icon-wrap {
+    width: 60px;
+    height: 60px;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+    flex-shrink: 0;
+  }
+  .icon-wrap img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #93c5fd;
+    background: rgba(30, 64, 175, 0.35);
+    border: 1px solid rgba(147, 197, 253, 0.28);
+    padding: 6px 12px;
+    border-radius: 999px;
+  }
+  .badge-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #10b981;
+  }
+  h1 {
+    font-size: 56px;
+    line-height: 1.05;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    color: #ffffff;
+  }
+  h1 span {
+    background: linear-gradient(90deg, #60a5fa 0%, #34d399 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .subtitle {
+    font-size: 20px;
+    line-height: 1.5;
+    color: #cbd5e1;
+    font-weight: 400;
+  }
+  .flow {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 6px;
+  }
+  .pill {
+    font-size: 13px;
+    font-weight: 600;
+    color: #e2e8f0;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    padding: 7px 12px;
+    border-radius: 8px;
+  }
+  .arrow {
+    color: #64748b;
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .meta-row {
+    display: flex;
+    gap: 18px;
+    margin-top: 8px;
+    padding-top: 20px;
+    border-top: 1px solid rgba(148, 163, 184, 0.16);
+    font-size: 14px;
+    color: #94a3b8;
+  }
+  .meta-row strong {
+    color: #f1f5f9;
+    font-weight: 600;
+  }
+
+  /* Right showcase column */
+  .right {
+    position: relative;
+    z-index: 2;
+    width: 600px;
+    height: 540px;
+  }
+  .card {
+    position: absolute;
+    background: #ffffff;
+    color: #0f172a;
+    border-radius: 16px;
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    box-shadow:
+      0 28px 60px rgba(2, 6, 23, 0.55),
+      0 2px 6px rgba(15, 23, 42, 0.12);
+    overflow: hidden;
+  }
+
+  /* Proposal card (back-left) */
+  .card-proposal {
+    top: 4px;
+    left: -10px;
+    width: 348px;
+    padding: 0;
+    transform: rotate(-3deg);
+  }
+  .prop-bar {
+    height: 8px;
+    background: linear-gradient(90deg, #1e40af, #3b82f6);
+  }
+  .prop-body {
+    padding: 20px 22px 22px;
+  }
+  .doc-eyebrow {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #1e40af;
+    margin-bottom: 4px;
+  }
+  .doc-title {
+    font-size: 18px;
+    font-weight: 800;
+    color: #0f172a;
+    margin-bottom: 14px;
+  }
+  .scope-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: #334155;
+    padding: 6px 0;
+    border-bottom: 1px solid #f1f5f9;
+  }
+  .scope-row:last-child { border-bottom: none; }
+  .dot-in {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #dcfce7;
+    color: #15803d;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 800;
+    flex-shrink: 0;
+  }
+  .dot-out {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #fee2e2;
+    color: #b91c1c;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 800;
+    flex-shrink: 0;
+  }
+  .skeleton-bar {
+    height: 7px;
+    border-radius: 4px;
+    background: #e2e8f0;
+    margin-top: 12px;
+  }
+
+  /* 3-Tier Pricing card (center-right) */
+  .card-tiers {
+    top: 182px;
+    right: -6px;
+    width: 380px;
+    padding: 18px 18px 16px;
+    transform: rotate(2deg);
+    z-index: 3;
+  }
+  .tiers-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+  .tiers-title {
+    font-size: 14px;
+    font-weight: 800;
+    color: #0f172a;
+  }
+  .tiers-tag {
+    font-size: 10px;
+    font-weight: 700;
+    color: #1e40af;
+    background: #dbeafe;
+    padding: 3px 8px;
+    border-radius: 999px;
+  }
+  .tier-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+  .tier {
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 12px 10px;
+    background: #f8fafc;
+  }
+  .tier.rec {
+    border: 2px solid #1e40af;
+    background: #eff6ff;
+    transform: translateY(-3px);
+  }
+  .tier-name {
+    font-size: 11px;
+    font-weight: 700;
+    color: #475569;
+    margin-bottom: 4px;
+  }
+  .tier.rec .tier-name { color: #1e40af; }
+  .tier-price {
+    font-size: 14px;
+    font-weight: 800;
+    color: #0f172a;
+    font-variant-numeric: tabular-nums;
+    margin-bottom: 8px;
+  }
+  .tier-line {
+    height: 5px;
+    border-radius: 3px;
+    background: #cbd5e1;
+    margin-bottom: 5px;
+  }
+  .tier.rec .tier-line { background: #93c5fd; }
+
+  /* Invoice card (bottom-left) */
+  .card-invoice {
+    bottom: 18px;
+    left: 52px;
+    width: 345px;
+    padding: 18px 20px;
+    transform: rotate(-1.5deg);
+    z-index: 4;
+  }
+  .inv-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .inv-no {
+    font-size: 13px;
+    font-weight: 800;
+    color: #0f172a;
+    letter-spacing: 0.01em;
+  }
+  .status-paid {
+    font-size: 11px;
+    font-weight: 800;
+    color: #065f46;
+    background: #d1fae5;
+    border: 1px solid #6ee7b7;
+    padding: 3px 10px;
+    border-radius: 999px;
+    letter-spacing: 0.05em;
+  }
+  .inv-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: #475569;
+    padding: 4px 0;
+  }
+  .inv-total {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 2px solid #0f172a;
+  }
+  .inv-total span:first-child {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #475569;
+  }
+  .inv-total span:last-child {
+    font-size: 20px;
+    font-weight: 800;
+    color: #1e40af;
+    font-variant-numeric: tabular-nums;
+  }
+  .inv-sub {
+    margin-top: 6px;
+    font-size: 10px;
+    color: #64748b;
+    display: flex;
+    justify-content: space-between;
+  }
+</style>
+</head>
+<body>
+  <div class="canvas">
+    <div class="grid"></div>
+
+    <div class="left">
+      <div class="brand-row">
+        <div class="icon-wrap">
+          <img src="icon.png" alt="Client Proposal Kit Icon" />
+        </div>
+        <div class="badge">
+          <span class="badge-dot"></span>
+          Antigravity Plugin &middot; v1.1
+        </div>
+      </div>
+
+      <h1>Client <span>Proposal</span> Kit</h1>
+
+      <p class="subtitle">
+        Ubah brief mentah klien menjadi estimasi RAB akurat, proposal anti-<em>scope creep</em>, Change Request, hingga invoice HTML siap cetak.
+      </p>
+
+      <div class="flow">
+        <span class="pill">Brief</span>
+        <span class="arrow">&rarr;</span>
+        <span class="pill">RAB 3-Tier</span>
+        <span class="arrow">&rarr;</span>
+        <span class="pill">Proposal</span>
+        <span class="arrow">&rarr;</span>
+        <span class="pill">Invoice</span>
+      </div>
+
+      <div class="meta-row">
+        <div><strong>5</strong> Skills Terpadu</div>
+        <div><strong>Zero</strong> Dependency</div>
+        <div><strong>IDR</strong> PPN &amp; PPh 23</div>
+      </div>
+    </div>
+
+    <div class="right">
+      <div class="card card-proposal">
+        <div class="prop-bar"></div>
+        <div class="prop-body">
+          <div class="doc-eyebrow">Proposal Proyek &middot; PRJ-2026-01</div>
+          <div class="doc-title">Website Company Profile</div>
+          <div class="scope-row"><span class="dot-in">&#10003;</span><span><strong>In-Scope:</strong> 5 halaman responsif &amp; QA</span></div>
+          <div class="scope-row"><span class="dot-in">&#10003;</span><span><strong>Revisi:</strong> Maks. 2 putaran per fase</span></div>
+          <div class="scope-row"><span class="dot-out">&times;</span><span><strong>Out-of-Scope:</strong> Domain &amp; hosting</span></div>
+          <div class="skeleton-bar" style="width: 82%;"></div>
+          <div class="skeleton-bar" style="width: 58%;"></div>
+        </div>
+      </div>
+
+      <div class="card card-tiers">
+        <div class="tiers-head">
+          <div class="tiers-title">Opsi Investasi Proyek</div>
+          <div class="tiers-tag">3-Tier Package</div>
+        </div>
+        <div class="tier-grid">
+          <div class="tier">
+            <div class="tier-name">Starter</div>
+            <div class="tier-price">Rp7,5jt</div>
+            <div class="tier-line" style="width: 90%;"></div>
+            <div class="tier-line" style="width: 65%;"></div>
+            <div class="tier-line" style="width: 75%;"></div>
+          </div>
+          <div class="tier rec">
+            <div class="tier-name">Pro &starf;</div>
+            <div class="tier-price">Rp9,4jt</div>
+            <div class="tier-line" style="width: 95%;"></div>
+            <div class="tier-line" style="width: 80%;"></div>
+            <div class="tier-line" style="width: 88%;"></div>
+          </div>
+          <div class="tier">
+            <div class="tier-name">Premium</div>
+            <div class="tier-price">Rp12,6jt</div>
+            <div class="tier-line" style="width: 92%;"></div>
+            <div class="tier-line" style="width: 70%;"></div>
+            <div class="tier-line" style="width: 84%;"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card card-invoice">
+        <div class="inv-top">
+          <span class="inv-no">INV-2026-001</span>
+          <span class="status-paid">&#10003; PAID</span>
+        </div>
+        <div class="inv-row">
+          <span>Termin 1 &mdash; DP 50%</span>
+          <span style="font-variant-numeric: tabular-nums;">Rp4.680.000</span>
+        </div>
+        <div class="inv-row">
+          <span>PPN 11% / PPh 23 (-2%)</span>
+          <span style="font-variant-numeric: tabular-nums;">+Rp421.200</span>
+        </div>
+        <div class="inv-total">
+          <span>Total Dibayar</span>
+          <span>Rp5.101.200</span>
+        </div>
+        <div class="inv-sub">
+          <span>Siap cetak / PDF</span>
+          <span>BCA &middot; QRIS Ready</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

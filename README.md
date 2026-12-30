@@ -1,6 +1,8 @@
+![Client Proposal Kit Thumbnail](assets/thumbnail.png)
+
 # Client Proposal Kit (Antigravity Plugin)
 
-Plugin Antigravity **zero-dependency** (Python 3 stdlib saja) untuk membantu freelancer, kreator, dan studio kecil mengelola seluruh alur pra-proyek hingga penagihan: mulai dari brief mentah → estimasi biaya & paket → proposal siap cetak → *Change Request* → *follow-up* → invoice HTML/PDF.
+Plugin Antigravity **zero-dependency** (Python 3 stdlib saja) untuk membantu freelancer, kreator, dan studio kecil mengelola seluruh alur pra-proyek hingga penagihan: mulai dari brief mentah → estimasi biaya & paket 3-tier → proposal siap cetak → *Change Request* → *follow-up* → invoice HTML/PDF lengkap dengan PPN, PPh 23, dan terbilang IDR otomatis.
 
 ## Struktur Plugin
 
@@ -9,6 +11,10 @@ client-proposal-kit/
 ├── plugin.json
 ├── mcp_config.example.json
 ├── README.md
+├── assets/
+│   ├── icon.png
+│   ├── thumbnail.png
+│   └── thumbnail.html
 ├── rules/
 │   └── AGENTS.md
 ├── skills/
@@ -39,11 +45,11 @@ client-proposal-kit/
 | Komponen | Fungsi |
 | :--- | :--- |
 | **`rules/AGENTS.md`** | Standar anti-*scope creep* (In-Scope vs Out-of-Scope), batas revisi, termin DP aman, dan nada komunikasi profesional. |
-| **`generate-proposal`** | Mengubah brief mentah klien menjadi proposal terstruktur + ekspor HTML siap cetak/PDF (`render_proposal_html.py`). |
-| **`estimate-pricing`** | Kalkulator RAB proyek (`calc_estimate.py`) dengan *buffer* risiko, *rush fee*, diskon, pajak, pembulatan harga, termin pembayaran, dan opsi paket 3-tier (`--tiers`). |
+| **`generate-proposal`** | Mengubah brief mentah klien menjadi proposal terstruktur + ekspor HTML siap cetak/PDF (`render_proposal_html.py`) dengan dukungan checklist (`- [ ]`/`- [x]`), warna aksen, dan label header (`--subtitle`). |
+| **`estimate-pricing`** | Kalkulator RAB proyek (`calc_estimate.py`) dengan *buffer* risiko, *rush fee*, diskon, PPN, potongan PPh 23 (`--pph23`), pembulatan harga, termin pembayaran, opsi paket 3-tier kustom (`--tier-multipliers`), dan ekspor langsung ke draft JSON invoice (`--save-invoice`). |
 | **`client-followup`** | Template email pengantar proposal, *follow-up* H+3/H+7, negosiasi keberatan harga, *Change Request*, dan konfirmasi DP. |
 | **`change-request`** | Dokumen adendum formal saat klien meminta fitur di luar *scope* di tengah proyek. |
-| **`generate-invoice`** | Renderer invoice HTML modern siap cetak/PDF (`render_invoice.py`) lengkap dengan badge status, pajak, diskon, dan instruksi rekening. |
+| **`generate-invoice`** | Renderer invoice HTML modern siap cetak/PDF (`render_invoice.py`) lengkap dengan badge status (`UNPAID`/`PARTIAL`/`PAID`/`OVERDUE`), diskon, PPN, potongan PPh 23, **terbilang IDR otomatis**, instruksi rekening/QRIS, dan link pembayaran aman. |
 
 ## Instalasi
 
