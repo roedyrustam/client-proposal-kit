@@ -1,0 +1,80 @@
+# Client Proposal Kit (Antigravity Plugin)
+
+Plugin Antigravity **zero-dependency** (Python 3 stdlib saja) untuk membantu freelancer, kreator, dan studio kecil mengelola seluruh alur pra-proyek hingga penagihan: mulai dari brief mentah → estimasi biaya & paket → proposal siap cetak → *Change Request* → *follow-up* → invoice HTML/PDF.
+
+## Struktur Plugin
+
+```text
+client-proposal-kit/
+├── plugin.json
+├── mcp_config.example.json
+├── README.md
+├── rules/
+│   └── AGENTS.md
+├── skills/
+│   ├── generate-proposal/
+│   │   ├── SKILL.md
+│   │   ├── references/proposal-structure.md
+│   │   ├── resources/proposal-template.md
+│   │   └── scripts/render_proposal_html.py
+│   ├── estimate-pricing/
+│   │   ├── SKILL.md
+│   │   └── scripts/calc_estimate.py
+│   ├── client-followup/
+│   │   ├── SKILL.md
+│   │   └── references/message-templates.md
+│   ├── change-request/
+│   │   ├── SKILL.md
+│   │   └── resources/change-request-template.md
+│   └── generate-invoice/
+│       ├── SKILL.md
+│       ├── resources/invoice-example.json
+│       └── scripts/render_invoice.py
+└── tests/
+    └── test_scripts.py
+```
+
+## Fitur & Skills
+
+| Komponen | Fungsi |
+| :--- | :--- |
+| **`rules/AGENTS.md`** | Standar anti-*scope creep* (In-Scope vs Out-of-Scope), batas revisi, termin DP aman, dan nada komunikasi profesional. |
+| **`generate-proposal`** | Mengubah brief mentah klien menjadi proposal terstruktur + ekspor HTML siap cetak/PDF (`render_proposal_html.py`). |
+| **`estimate-pricing`** | Kalkulator RAB proyek (`calc_estimate.py`) dengan *buffer* risiko, *rush fee*, diskon, pajak, pembulatan harga, termin pembayaran, dan opsi paket 3-tier (`--tiers`). |
+| **`client-followup`** | Template email pengantar proposal, *follow-up* H+3/H+7, negosiasi keberatan harga, *Change Request*, dan konfirmasi DP. |
+| **`change-request`** | Dokumen adendum formal saat klien meminta fitur di luar *scope* di tengah proyek. |
+| **`generate-invoice`** | Renderer invoice HTML modern siap cetak/PDF (`render_invoice.py`) lengkap dengan badge status, pajak, diskon, dan instruksi rekening. |
+
+## Instalasi
+
+### 1. Instal Global (Aktif di Semua Proyek)
+Salin folder ini ke direktori global Antigravity:
+```bash
+mkdir -p ~/.gemini/config/plugins
+cp -r client-proposal-kit ~/.gemini/config/plugins/client-proposal-kit
+```
+
+### 2. Instal per Proyek (Workspace)
+Salin ke dalam `.agents/plugins/` pada root proyek Anda:
+```bash
+mkdir -p .agents/plugins
+cp -r client-proposal-kit .agents/plugins/client-proposal-kit
+```
+
+## Pengujian Otomatis
+
+Pastikan seluruh skrip stabil dengan menjalankan unit test:
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+## Contoh Prompt
+
+- *"Buatkan proposal website company profile 5 halaman dari catatan brief klien ini, lalu ekspor ke HTML siap PDF."*
+- *"Hitung estimasi biaya rate Rp150.000/jam: riset 8 jam, desain 20 jam, dev 24 jam, buffer 20%, tampilkan 3 opsi paket."*
+- *"Klien minta tambah fitur blog di tengah proyek, buatkan dokumen Change Request-nya."*
+- *"Buatkan invoice HTML DP 50% untuk PT Contoh Klien sebesar Rp4.680.000."*
+- *"Buatkan pesan WhatsApp sopan karena klien minta diskon 30%."*
+
+## Lisensi
+MIT

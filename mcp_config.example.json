@@ -1,0 +1,13 @@
+{
+  "_comment": "Salin file ini menjadi mcp_config.json hanya jika Anda ingin menghubungkan server MCP eksternal (mis. Google Drive, Notion, atau Sheets).",
+  "mcpServers": {
+    "example-filesystem": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-filesystem",
+        "/path/ke/folder/proyek-klien"
+      ]
+    }
+  }
+}
