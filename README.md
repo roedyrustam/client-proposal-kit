@@ -54,24 +54,91 @@ client-proposal-kit/
 ## Instalasi
 
 ### 1. Instal Global (Aktif di Semua Proyek)
-Salin folder ini ke direktori global Antigravity:
+Salin folder `client-proposal-kit` ke direktori plugin global Antigravity:
+
+**Windows (PowerShell):**
+```powershell
+$target = "$env:USERPROFILE\.gemini\config\plugins\client-proposal-kit"
+New-Item -ItemType Directory -Force -Path (Split-Path $target) | Out-Null
+Copy-Item -Recurse -Force ".\client-proposal-kit" $target
+```
+
+**macOS / Linux (Bash):**
 ```bash
 mkdir -p ~/.gemini/config/plugins
 cp -r client-proposal-kit ~/.gemini/config/plugins/client-proposal-kit
 ```
 
 ### 2. Instal per Proyek (Workspace)
-Salin ke dalam `.agents/plugins/` pada root proyek Anda:
+Salin ke dalam folder `.agents/plugins/` pada root proyek Anda:
+
+**Windows (PowerShell):**
+```powershell
+$target = ".\.agents\plugins\client-proposal-kit"
+New-Item -ItemType Directory -Force -Path ".\.agents\plugins" | Out-Null
+Copy-Item -Recurse -Force "path\ke\client-proposal-kit" $target
+```
+
+**macOS / Linux (Bash):**
 ```bash
 mkdir -p .agents/plugins
-cp -r client-proposal-kit .agents/plugins/client-proposal-kit
+cp -r /path/ke/client-proposal-kit .agents/plugins/client-proposal-kit
 ```
+
+> **Catatan:** Setelah instalasi selesai, mulai ulang (*reload/restart*) Antigravity atau buka sesi percakapan baru agar `rules/AGENTS.md` dan seluruh skill terbaca.
+
+## Update / Reinstall
+
+Hapus versi lama lalu salin versi terbaru agar tidak ada file sisa yang tertinggal:
+
+**Windows (PowerShell — Global):**
+```powershell
+$target = "$env:USERPROFILE\.gemini\config\plugins\client-proposal-kit"
+if (Test-Path $target) { Remove-Item -Recurse -Force $target }
+Copy-Item -Recurse -Force ".\client-proposal-kit" $target
+```
+
+**macOS / Linux (Bash — Global):**
+```bash
+rm -rf ~/.gemini/config/plugins/client-proposal-kit
+cp -r client-proposal-kit ~/.gemini/config/plugins/client-proposal-kit
+```
+
+## Uninstall (Menghapus Plugin)
+
+### 1. Hapus Instalasi Global
+**Windows (PowerShell):**
+```powershell
+Remove-Item -Recurse -Force "$env:USERPROFILE\.gemini\config\plugins\client-proposal-kit"
+```
+
+**macOS / Linux (Bash):**
+```bash
+rm -rf ~/.gemini/config/plugins/client-proposal-kit
+```
+
+### 2. Hapus Instalasi per Proyek (Workspace)
+**Windows (PowerShell):**
+```powershell
+Remove-Item -Recurse -Force ".\.agents\plugins\client-proposal-kit"
+```
+
+**macOS / Linux (Bash):**
+```bash
+rm -rf .agents/plugins/client-proposal-kit
+```
+
+> **Catatan:** Anda juga dapat menonaktifkan sementara plugin tanpa menghapus file melalui **Plugins Manager** di Antigravity. Mulai ulang sesi setelah uninstall agar aturan & skill tidak lagi dimuat.
 
 ## Pengujian Otomatis
 
 Pastikan seluruh skrip stabil dengan menjalankan unit test:
 ```bash
+# macOS / Linux
 python3 -m unittest discover -s tests -v
+
+# Windows
+python -m unittest discover -s tests -v
 ```
 
 ## Contoh Prompt
