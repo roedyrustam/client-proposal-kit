@@ -9,6 +9,7 @@ Plugin Antigravity **zero-dependency** (Python 3 stdlib saja) untuk membantu fre
 ```text
 client-proposal-kit/
 ├── plugin.json
+├── profile.example.json
 ├── mcp_config.example.json
 ├── README.md
 ├── assets/
@@ -32,6 +33,9 @@ client-proposal-kit/
 │   ├── change-request/
 │   │   ├── SKILL.md
 │   │   └── resources/change-request-template.md
+│   ├── project-handover/
+│   │   ├── SKILL.md
+│   │   └── resources/bast-template.md
 │   └── generate-invoice/
 │       ├── SKILL.md
 │       ├── resources/invoice-example.json
@@ -45,11 +49,12 @@ client-proposal-kit/
 | Komponen | Fungsi |
 | :--- | :--- |
 | **`rules/AGENTS.md`** | Standar anti-*scope creep* (In-Scope vs Out-of-Scope), batas revisi, termin DP aman, dan nada komunikasi profesional. |
-| **`generate-proposal`** | Mengubah brief mentah klien menjadi proposal terstruktur + ekspor HTML siap cetak/PDF (`render_proposal_html.py`) dengan dukungan checklist (`- [ ]`/`- [x]`), warna aksen, dan label header (`--subtitle`). |
+| **`generate-proposal`** | Mengubah brief mentah klien menjadi proposal terstruktur + ekspor HTML/PDF (`render_proposal_html.py`) dengan dukungan checklist (`- [ ]`/`- [x]`), `--profile`, `--accent`, `--subtitle`, dan `--pdf`. |
 | **`estimate-pricing`** | Kalkulator RAB proyek (`calc_estimate.py`) dengan *buffer* risiko, *rush fee*, diskon, PPN, potongan PPh 23 (`--pph23`), pembulatan harga, termin pembayaran, opsi paket 3-tier kustom (`--tier-multipliers`), dan ekspor langsung ke draft JSON invoice (`--save-invoice`). |
 | **`client-followup`** | Template email pengantar proposal, *follow-up* H+3/H+7, negosiasi keberatan harga, *Change Request*, dan konfirmasi DP. |
 | **`change-request`** | Dokumen adendum formal saat klien meminta fitur di luar *scope* di tengah proyek. |
-| **`generate-invoice`** | Renderer invoice HTML modern siap cetak/PDF (`render_invoice.py`) lengkap dengan badge status (`UNPAID`/`PARTIAL`/`PAID`/`OVERDUE`), diskon, PPN, potongan PPh 23, **terbilang IDR otomatis**, instruksi rekening/QRIS, dan link pembayaran aman. |
+| **`project-handover`** | Dokumen **BAST (Berita Acara Serah Terima)** lengkap dengan checklist aset/akses, masa garansi bug, dan penutupan proyek. |
+| **`generate-invoice`** | Renderer invoice HTML/PDF (`render_invoice.py`) dengan `--profile profile.json`, `--pdf`, status (`UNPAID`/`PARTIAL`/`PAID`/`OVERDUE`), diskon, PPN, PPh 23, **terbilang IDR otomatis**, QRIS, dan link pembayaran aman. |
 
 ## Instalasi
 

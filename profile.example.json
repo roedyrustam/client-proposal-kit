@@ -1,0 +1,15 @@
+{
+  "name": "Nama Freelancer / Studio",
+  "email": "halo@domainanda.com",
+  "phone": "+62 812-0000-0000",
+  "address": "Jakarta, Indonesia",
+  "npwp": "",
+  "accent_color": "#1e40af",
+  "payment_info": {
+    "bank": "BCA",
+    "account_number": "1234567890",
+    "account_name": "Nama Freelancer",
+    "qris_note": "",
+    "payment_url": ""
+  }
+}

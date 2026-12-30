@@ -34,7 +34,7 @@ class TestClientProposalKit(unittest.TestCase):
     def test_all_skills_have_frontmatter(self) -> None:
         skills_dir = ROOT / "skills"
         skill_files = sorted(skills_dir.glob("*/SKILL.md"))
-        self.assertGreaterEqual(len(skill_files), 5)
+        self.assertGreaterEqual(len(skill_files), 6)
         for sf in skill_files:
             content = sf.read_text(encoding="utf-8")
             self.assertTrue(content.startswith("---\n"), f"{sf} missing YAML frontmatter")
@@ -160,6 +160,30 @@ class TestClientProposalKit(unittest.TestCase):
         self.assertIn('class="task-item"', doc)
         self.assertIn('type="checkbox"', doc)
         self.assertIn("Dokumen Adendum", doc)
+
+    def test_apply_profile_and_bast_template(self) -> None:
+        profile = json.loads((ROOT / "profile.example.json").read_text(encoding="utf-8"))
+        profile["name"] = "Studio Uji"
+        profile["npwp"] = "01.234.567.8-901.000"
+        profile["payment_info"]["account_number"] = "9876543210"
+
+        merged = invoice_mod.apply_profile(
+            {
+                "invoice_number": "INV-2026-003",
+                "items": [{"description": "Retainer", "qty": 1, "unit_price": 2500000}],
+            },
+            profile,
+        )
+        out_html = invoice_mod.render_invoice_html(merged)
+        self.assertIn("Studio Uji", out_html)
+        self.assertIn("01.234.567.8-901.000", out_html)
+        self.assertIn("9876543210", out_html)
+
+        bast_md = (ROOT / "skills/project-handover/resources/bast-template.md").read_text(encoding="utf-8")
+        title, body = proposal_mod.markdown_to_html_body(bast_md)
+        bast_html = proposal_mod.render_document(title, body, subtitle="Berita Acara Serah Terima")
+        self.assertIn("checked", bast_html)
+        self.assertIn("Berita Acara Serah Terima", bast_html)
 
 
 if __name__ == "__main__":

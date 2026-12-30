@@ -6,8 +6,75 @@ from __future__ import annotations
 import argparse
 import html
 import json
+import shutil
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
+
+
+def find_browser_binary() -> str | None:
+    candidates = [
+        "google-chrome",
+        "chromium",
+        "chromium-browser",
+        "msedge",
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+    ]
+    for cand in candidates:
+        found = shutil.which(cand)
+        if found:
+            return found
+        if Path(cand).is_file():
+            return cand
+    return None
+
+
+def export_html_to_pdf(html_path: Path, pdf_path: Path) -> bool:
+    browser = find_browser_binary()
+    if not browser:
+        return False
+    file_url = html_path.resolve().as_uri()
+    with tempfile.TemporaryDirectory(prefix="cpk_pdf_") as tmp_dir:
+        cmd = [
+            browser,
+            "--headless=new",
+            "--disable-gpu",
+            "--no-sandbox",
+            "--no-first-run",
+            f"--user-data-dir={tmp_dir}",
+            "--no-pdf-header-footer",
+            f"--print-to-pdf={pdf_path.resolve()}",
+            file_url,
+        ]
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+        return res.returncode == 0 and pdf_path.exists() and pdf_path.stat().st_size > 0
+
+
+def apply_profile(data: dict, profile: dict) -> dict:
+    merged = dict(data)
+    if not merged.get("accent_color") and profile.get("accent_color"):
+        merged["accent_color"] = profile["accent_color"]
+
+    sender = dict(merged.get("from", {}))
+    for key in ("name", "email", "phone", "address", "npwp"):
+        if not sender.get(key) and profile.get(key):
+            sender[key] = profile[key]
+    merged["from"] = sender
+
+    payment = dict(merged.get("payment_info", {}))
+    prof_pay = profile.get("payment_info", {})
+    if isinstance(prof_pay, dict):
+        for key in ("bank", "account_number", "account_name", "qris_note", "payment_url"):
+            if not payment.get(key) and prof_pay.get(key):
+                payment[key] = prof_pay[key]
+    if payment:
+        merged["payment_info"] = payment
+    return merged
 
 
 def format_currency(amount: float, currency: str) -> str:
@@ -205,6 +272,9 @@ def render_invoice_html(data: dict) -> str:
 
     notes_block = f'<p class="notes"><strong>Catatan:</strong> {notes}</p>' if notes else ""
 
+    sender_npwp = str(sender.get("npwp", "")).strip()
+    sender_npwp_line = f"<br />NPWP: {html.escape(sender_npwp)}" if sender_npwp else ""
+
     return f"""<!DOCTYPE html>
 <html lang="id">
 <head>
@@ -361,7 +431,7 @@ def render_invoice_html(data: dict) -> str:
         <strong>{html.escape(str(sender.get("name", "")))}</strong><br />
         {html.escape(str(sender.get("email", "")))}<br />
         {html.escape(str(sender.get("phone", "")))}<br />
-        {html.escape(str(sender.get("address", "")))}
+        {html.escape(str(sender.get("address", "")))}{sender_npwp_line}
       </div>
       <div>
         <h3>Tagihan Kepada</h3>
@@ -408,6 +478,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Render invoice HTML siap cetak dari file JSON.")
     parser.add_argument("input", type=Path, help="Path file JSON invoice.")
     parser.add_argument("-o", "--output", type=Path, help="Path file HTML output.")
+    parser.add_argument("--profile", type=Path, help="Path profile.json untuk data pengirim & rekening default.")
+    parser.add_argument("--pdf", action="store_true", help="Ekspor otomatis ke PDF menggunakan Chrome/Edge lokal.")
     args = parser.parse_args()
 
     if not args.input.exists():
@@ -416,6 +488,12 @@ def main() -> int:
 
     try:
         data = json.loads(args.input.read_text(encoding="utf-8"))
+        if args.profile:
+            if not args.profile.exists():
+                print(f"Error: File profile tidak ditemukan: {args.profile}", file=sys.stderr)
+                return 1
+            profile = json.loads(args.profile.read_text(encoding="utf-8"))
+            data = apply_profile(data, profile)
         rendered = render_invoice_html(data)
     except (json.JSONDecodeError, ValueError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
@@ -424,6 +502,17 @@ def main() -> int:
     output_path = args.output or args.input.with_suffix(".html")
     output_path.write_text(rendered, encoding="utf-8")
     print(f"Invoice HTML berhasil dibuat: {output_path}")
+
+    if args.pdf:
+        pdf_path = output_path.with_suffix(".pdf")
+        if export_html_to_pdf(output_path, pdf_path):
+            print(f"Invoice PDF berhasil dibuat: {pdf_path}")
+        else:
+            print(
+                "Peringatan: Chrome/Edge tidak ditemukan atau gagal mengekspor PDF. "
+                "Buka file HTML lalu gunakan Ctrl/Cmd + P -> Save as PDF.",
+                file=sys.stderr,
+            )
     return 0
 
 

@@ -1,7 +1,7 @@
 {
   "name": "client-proposal-kit",
-  "version": "1.1.0",
-  "description": "Plugin Antigravity zero-dependency untuk freelancer & studio kecil: estimasi RAB 3-tier, proposal anti-scope creep, follow-up klien, Change Request, dan invoice HTML/PDF (PPN, PPh 23, terbilang IDR).",
+  "version": "1.2.0",
+  "description": "Plugin Antigravity zero-dependency untuk freelancer & studio kecil: estimasi RAB 3-tier, proposal anti-scope creep, follow-up klien, Change Request, BAST serah terima, dan invoice HTML/PDF (PPN, PPh 23, terbilang IDR, profile.json).",
   "author": "Freelancer Productivity Kit",
   "icon": "assets/icon.png",
   "thumbnail": "assets/thumbnail.png",

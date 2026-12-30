@@ -5,9 +5,55 @@ from __future__ import annotations
 
 import argparse
 import html
+import json
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
+
+
+def find_browser_binary() -> str | None:
+    candidates = [
+        "google-chrome",
+        "chromium",
+        "chromium-browser",
+        "msedge",
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+    ]
+    for cand in candidates:
+        found = shutil.which(cand)
+        if found:
+            return found
+        if Path(cand).is_file():
+            return cand
+    return None
+
+
+def export_html_to_pdf(html_path: Path, pdf_path: Path) -> bool:
+    browser = find_browser_binary()
+    if not browser:
+        return False
+    file_url = html_path.resolve().as_uri()
+    with tempfile.TemporaryDirectory(prefix="cpk_pdf_") as tmp_dir:
+        cmd = [
+            browser,
+            "--headless=new",
+            "--disable-gpu",
+            "--no-sandbox",
+            "--no-first-run",
+            f"--user-data-dir={tmp_dir}",
+            "--no-pdf-header-footer",
+            f"--print-to-pdf={pdf_path.resolve()}",
+            file_url,
+        ]
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+        return res.returncode == 0 and pdf_path.exists() and pdf_path.stat().st_size > 0
 
 
 INLINE_RE = re.compile(r"(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)")
@@ -298,21 +344,47 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Render proposal Markdown ke HTML siap cetak/PDF.")
     parser.add_argument("input", type=Path, help="Path file proposal Markdown (.md).")
     parser.add_argument("-o", "--output", type=Path, help="Path file HTML output.")
-    parser.add_argument("--accent", type=str, default="#1e40af", help="Warna aksen hex (default: #1e40af).")
+    parser.add_argument("--accent", type=str, default="", help="Warna aksen hex (default: #1e40af).")
     parser.add_argument("--subtitle", type=str, default="", help="Label header opsional di atas judul dokumen.")
+    parser.add_argument("--profile", type=Path, help="Path profile.json untuk warna aksen default.")
+    parser.add_argument("--pdf", action="store_true", help="Ekspor otomatis ke PDF menggunakan Chrome/Edge lokal.")
     args = parser.parse_args()
 
     if not args.input.exists():
         print(f"Error: File tidak ditemukan: {args.input}", file=sys.stderr)
         return 1
 
+    accent = args.accent
+    if not accent and args.profile:
+        if not args.profile.exists():
+            print(f"Error: File profile tidak ditemukan: {args.profile}", file=sys.stderr)
+            return 1
+        try:
+            profile = json.loads(args.profile.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+        accent = str(profile.get("accent_color", ""))
+    accent = accent or "#1e40af"
+
     md_text = args.input.read_text(encoding="utf-8")
     title, body_html = markdown_to_html_body(md_text)
-    full_html = render_document(title, body_html, accent=args.accent, subtitle=args.subtitle)
+    full_html = render_document(title, body_html, accent=accent, subtitle=args.subtitle)
 
     output_path = args.output or args.input.with_suffix(".html")
     output_path.write_text(full_html, encoding="utf-8")
     print(f"Proposal HTML berhasil dibuat: {output_path}")
+
+    if args.pdf:
+        pdf_path = output_path.with_suffix(".pdf")
+        if export_html_to_pdf(output_path, pdf_path):
+            print(f"Proposal PDF berhasil dibuat: {pdf_path}")
+        else:
+            print(
+                "Peringatan: Chrome/Edge tidak ditemukan atau gagal mengekspor PDF. "
+                "Buka file HTML lalu gunakan Ctrl/Cmd + P -> Save as PDF.",
+                file=sys.stderr,
+            )
     return 0
 
 
