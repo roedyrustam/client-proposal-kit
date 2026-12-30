@@ -24,6 +24,7 @@ def load_module(name: str, rel_path: str):
 calc_mod = load_module("calc_estimate", "skills/estimate-pricing/scripts/calc_estimate.py")
 proposal_mod = load_module("render_proposal_html", "skills/generate-proposal/scripts/render_proposal_html.py")
 invoice_mod = load_module("render_invoice", "skills/generate-invoice/scripts/render_invoice.py")
+tracker_mod = load_module("tracker", "scripts/tracker.py")
 
 
 class TestClientProposalKit(unittest.TestCase):
@@ -34,7 +35,7 @@ class TestClientProposalKit(unittest.TestCase):
     def test_all_skills_have_frontmatter(self) -> None:
         skills_dir = ROOT / "skills"
         skill_files = sorted(skills_dir.glob("*/SKILL.md"))
-        self.assertGreaterEqual(len(skill_files), 6)
+        self.assertGreaterEqual(len(skill_files), 7)
         for sf in skill_files:
             content = sf.read_text(encoding="utf-8")
             self.assertTrue(content.startswith("---\n"), f"{sf} missing YAML frontmatter")
@@ -184,6 +185,43 @@ class TestClientProposalKit(unittest.TestCase):
         bast_html = proposal_mod.render_document(title, body, subtitle="Berita Acara Serah Terima")
         self.assertIn("checked", bast_html)
         self.assertIn("Berita Acara Serah Terima", bast_html)
+
+    def test_invoice_english_mode_and_tracker(self) -> None:
+        data_en = {
+            "invoice_number": "INV-EN-001",
+            "status": "PAID",
+            "currency": "USD",
+            "issue_date": "2026-12-30",
+            "due_date": "2027-01-13",
+            "to": {"name": "Acme Corp"},
+            "items": [{"description": "UI Audit", "qty": 1, "unit_price": 1200}],
+        }
+        out_en = invoice_mod.render_invoice_html(data_en, lang="en")
+        self.assertIn("Bill To", out_en)
+        self.assertIn("Total Due", out_en)
+        self.assertIn("USD 1.200", out_en)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            (tmp_path / "inv1.json").write_text(json.dumps(data_en), encoding="utf-8")
+            (tmp_path / "inv2.json").write_text(
+                json.dumps({
+                    "invoice_number": "INV-ID-002",
+                    "status": "OVERDUE",
+                    "currency": "IDR",
+                    "to": {"name": "PT Maju"},
+                    "items": [{"description": "Web", "qty": 1, "unit_price": 3000000}],
+                }),
+                encoding="utf-8",
+            )
+            summary = tracker_mod.summarize_invoices(tmp_path)
+            self.assertEqual(summary["count"], 2)
+            self.assertEqual(summary["totals_by_currency"]["USD"]["PAID"], 1200)
+            self.assertEqual(summary["totals_by_currency"]["IDR"]["OVERDUE"], 3000000)
+            html_out = tracker_mod.render_tracker_html(summary)
+            self.assertIn("Acme Corp", html_out)
+            self.assertIn("PT Maju", html_out)
+            self.assertIn("Rp3.000.000", html_out)
 
 
 if __name__ == "__main__":

@@ -16,6 +16,8 @@ client-proposal-kit/
 │   ├── icon.png
 │   ├── thumbnail.png
 │   └── thumbnail.html
+├── scripts/
+│   └── tracker.py
 ├── rules/
 │   └── AGENTS.md
 ├── skills/
@@ -36,6 +38,9 @@ client-proposal-kit/
 │   ├── project-handover/
 │   │   ├── SKILL.md
 │   │   └── resources/bast-template.md
+│   ├── retainer-proposal/
+│   │   ├── SKILL.md
+│   │   └── resources/retainer-template.md
 │   └── generate-invoice/
 │       ├── SKILL.md
 │       ├── resources/invoice-example.json
@@ -54,7 +59,9 @@ client-proposal-kit/
 | **`client-followup`** | Template email pengantar proposal, *follow-up* H+3/H+7, negosiasi keberatan harga, *Change Request*, dan konfirmasi DP. |
 | **`change-request`** | Dokumen adendum formal saat klien meminta fitur di luar *scope* di tengah proyek. |
 | **`project-handover`** | Dokumen **BAST (Berita Acara Serah Terima)** lengkap dengan checklist aset/akses, masa garansi bug, dan penutupan proyek. |
-| **`generate-invoice`** | Renderer invoice HTML/PDF (`render_invoice.py`) dengan `--profile profile.json`, `--pdf`, status (`UNPAID`/`PARTIAL`/`PAID`/`OVERDUE`), diskon, PPN, PPh 23, **terbilang IDR otomatis**, QRIS, dan link pembayaran aman. |
+| **`retainer-proposal`** | Proposal **maintenance / retainer bulanan** dengan paket 3-tier, kuota jam, SLA waktu respons, dan aturan *rollover* jam. |
+| **`generate-invoice`** | Renderer invoice HTML/PDF (`render_invoice.py`) dengan `--lang id|en`, `--profile profile.json`, `--pdf`, status (`UNPAID`/`PARTIAL`/`PAID`/`OVERDUE`), diskon, PPN, PPh 23, **terbilang IDR otomatis**, QRIS, dan link pembayaran aman. |
+| **`scripts/tracker.py`** | Dashboard HTML lokal untuk merangkum seluruh file invoice JSON: total `PAID`, menunggu pembayaran, dan `OVERDUE`. |
 
 ## Instalasi
 

@@ -182,7 +182,57 @@ def compute_invoice_totals(data: dict) -> dict:
     }
 
 
-def render_invoice_html(data: dict) -> str:
+LABELS = {
+    "id": {
+        "issue_date": "Tanggal Terbit",
+        "due_date": "Jatuh Tempo",
+        "from": "Dari",
+        "to": "Tagihan Kepada",
+        "desc": "Deskripsi",
+        "qty": "Qty",
+        "unit_price": "Harga Satuan",
+        "subtotal": "Subtotal",
+        "discount": "Diskon",
+        "withholding": "Potongan",
+        "total": "Total Tagihan",
+        "in_words": "Terbilang",
+        "payment_instructions": "Instruksi Pembayaran",
+        "bank": "Bank",
+        "acc_no": "No. Rekening",
+        "acc_name": "Atas Nama",
+        "qris": "QRIS / E-Wallet",
+        "pay_link": "Link Pembayaran",
+        "notes": "Catatan",
+    },
+    "en": {
+        "issue_date": "Issue Date",
+        "due_date": "Due Date",
+        "from": "From",
+        "to": "Bill To",
+        "desc": "Description",
+        "qty": "Qty",
+        "unit_price": "Unit Price",
+        "subtotal": "Subtotal",
+        "discount": "Discount",
+        "withholding": "Withholding",
+        "total": "Total Due",
+        "in_words": "Amount in Words",
+        "payment_instructions": "Payment Instructions",
+        "bank": "Bank",
+        "acc_no": "Account Number",
+        "acc_name": "Account Name",
+        "qris": "QRIS / E-Wallet",
+        "pay_link": "Payment Link",
+        "notes": "Notes",
+    },
+}
+
+
+def render_invoice_html(data: dict, lang: str = "id") -> str:
+    lang_code = str(lang or data.get("lang", "id")).lower()
+    if lang_code not in LABELS:
+        lang_code = "id"
+    t = LABELS[lang_code]
     currency = str(data.get("currency", "IDR")).upper()
     accent = html.escape(str(data.get("accent_color", "#1e40af")))
     inv_no = html.escape(str(data.get("invoice_number", "INV-001")))
@@ -220,7 +270,7 @@ def render_invoice_html(data: dict) -> str:
     discount_row = ""
     if totals["discount_percent"] > 0:
         discount_row = (
-            f'<tr><td>Diskon ({totals["discount_percent"]:g}%)</td>'
+            f'<tr><td>{t["discount"]} ({totals["discount_percent"]:g}%)</td>'
             f'<td class="num">-{format_currency(totals["discount_amount"], currency)}</td></tr>'
         )
 
@@ -234,13 +284,13 @@ def render_invoice_html(data: dict) -> str:
     withholding_row = ""
     if totals["withholding_tax_percent"] > 0:
         withholding_row = (
-            f'<tr><td>Potongan {withholding_label} ({totals["withholding_tax_percent"]:g}%)</td>'
+            f'<tr><td>{t["withholding"]} {withholding_label} ({totals["withholding_tax_percent"]:g}%)</td>'
             f'<td class="num">-{format_currency(totals["withholding_tax_amount"], currency)}</td></tr>'
         )
 
-    terbilang_text = format_terbilang(totals["grand_total"], currency)
+    terbilang_text = format_terbilang(totals["grand_total"], currency) if lang_code == "id" else ""
     terbilang_block = (
-        f'<div class="terbilang"><strong>Terbilang:</strong> <em>{html.escape(terbilang_text)}</em></div>'
+        f'<div class="terbilang"><strong>{t["in_words"]}:</strong> <em>{html.escape(terbilang_text)}</em></div>'
         if terbilang_text
         else ""
     )
@@ -254,29 +304,29 @@ def render_invoice_html(data: dict) -> str:
         qris_note = html.escape(str(payment.get("qris_note", "")))
         raw_url = str(payment.get("payment_url", "")).strip()
         if bank:
-            lines.append(f"<strong>Bank:</strong> {bank}")
+            lines.append(f'<strong>{t["bank"]}:</strong> {bank}')
         if acc_no:
-            lines.append(f"<strong>No. Rekening:</strong> {acc_no}")
+            lines.append(f'<strong>{t["acc_no"]}:</strong> {acc_no}')
         if acc_name:
-            lines.append(f"<strong>Atas Nama:</strong> {acc_name}")
+            lines.append(f'<strong>{t["acc_name"]}:</strong> {acc_name}')
         if qris_note:
-            lines.append(f"<strong>QRIS / E-Wallet:</strong> {qris_note}")
+            lines.append(f'<strong>{t["qris"]}:</strong> {qris_note}')
         if raw_url.startswith(("https://", "http://")):
             safe_url = html.escape(raw_url, quote=True)
-            lines.append(f'<strong>Link Pembayaran:</strong> <a href="{safe_url}">{safe_url}</a>')
+            lines.append(f'<strong>{t["pay_link"]}:</strong> <a href="{safe_url}">{safe_url}</a>')
         payment_block = f"""
         <div class="box">
-          <h3>Instruksi Pembayaran</h3>
+          <h3>{t["payment_instructions"]}</h3>
           <p>{"<br />".join(lines)}</p>
         </div>"""
 
-    notes_block = f'<p class="notes"><strong>Catatan:</strong> {notes}</p>' if notes else ""
+    notes_block = f'<p class="notes"><strong>{t["notes"]}:</strong> {notes}</p>' if notes else ""
 
     sender_npwp = str(sender.get("npwp", "")).strip()
     sender_npwp_line = f"<br />NPWP: {html.escape(sender_npwp)}" if sender_npwp else ""
 
     return f"""<!DOCTYPE html>
-<html lang="id">
+<html lang="{lang_code}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -420,21 +470,21 @@ def render_invoice_html(data: dict) -> str:
       </div>
       <div class="meta">
         <span class="badge {status_class}">{html.escape(status)}</span><br />
-        <strong>Tanggal Terbit:</strong> {issue_date}<br />
-        <strong>Jatuh Tempo:</strong> {due_date}
+        <strong>{t["issue_date"]}:</strong> {issue_date}<br />
+        <strong>{t["due_date"]}:</strong> {due_date}
       </div>
     </div>
 
     <div class="parties">
       <div>
-        <h3>Dari</h3>
+        <h3>{t["from"]}</h3>
         <strong>{html.escape(str(sender.get("name", "")))}</strong><br />
         {html.escape(str(sender.get("email", "")))}<br />
         {html.escape(str(sender.get("phone", "")))}<br />
         {html.escape(str(sender.get("address", "")))}{sender_npwp_line}
       </div>
       <div>
-        <h3>Tagihan Kepada</h3>
+        <h3>{t["to"]}</h3>
         <strong>{html.escape(str(client.get("name", "")))}</strong><br />
         {html.escape(str(client.get("email", "")))}<br />
         {html.escape(str(client.get("address", "")))}
@@ -444,10 +494,10 @@ def render_invoice_html(data: dict) -> str:
     <table class="items">
       <thead>
         <tr>
-          <th>Deskripsi</th>
-          <th class="num">Qty</th>
-          <th class="num">Harga Satuan</th>
-          <th class="num">Subtotal</th>
+          <th>{t["desc"]}</th>
+          <th class="num">{t["qty"]}</th>
+          <th class="num">{t["unit_price"]}</th>
+          <th class="num">{t["subtotal"]}</th>
         </tr>
       </thead>
       <tbody>
@@ -457,11 +507,11 @@ def render_invoice_html(data: dict) -> str:
 
     <div class="summary-wrap">
       <table class="summary">
-        <tr><td>Subtotal</td><td class="num">{format_currency(totals["subtotal"], currency)}</td></tr>
+        <tr><td>{t["subtotal"]}</td><td class="num">{format_currency(totals["subtotal"], currency)}</td></tr>
         {discount_row}
         {tax_row}
         {withholding_row}
-        <tr class="total"><td>Total Tagihan</td><td class="num">{format_currency(totals["grand_total"], currency)}</td></tr>
+        <tr class="total"><td>{t["total"]}</td><td class="num">{format_currency(totals["grand_total"], currency)}</td></tr>
       </table>
     </div>
 
@@ -479,6 +529,7 @@ def main() -> int:
     parser.add_argument("input", type=Path, help="Path file JSON invoice.")
     parser.add_argument("-o", "--output", type=Path, help="Path file HTML output.")
     parser.add_argument("--profile", type=Path, help="Path profile.json untuk data pengirim & rekening default.")
+    parser.add_argument("--lang", choices=["id", "en"], default="", help="Bahasa invoice: id atau en (default: id).")
     parser.add_argument("--pdf", action="store_true", help="Ekspor otomatis ke PDF menggunakan Chrome/Edge lokal.")
     args = parser.parse_args()
 
@@ -494,7 +545,7 @@ def main() -> int:
                 return 1
             profile = json.loads(args.profile.read_text(encoding="utf-8"))
             data = apply_profile(data, profile)
-        rendered = render_invoice_html(data)
+        rendered = render_invoice_html(data, lang=args.lang or str(data.get("lang", "id")))
     except (json.JSONDecodeError, ValueError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
