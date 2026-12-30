@@ -1,3 +1,5 @@
+![Client Proposal Kit Logo](assets/logo.png)
+
 ![Client Proposal Kit Thumbnail](assets/thumbnail.png)
 
 # Client Proposal Kit (Antigravity Plugin)
@@ -13,8 +15,12 @@ client-proposal-kit/
 ├── mcp_config.example.json
 ├── README.md
 ├── assets/
+│   ├── icon.svg
 │   ├── icon.png
+│   ├── logo.png
 │   ├── thumbnail.png
+│   ├── icon.html
+│   ├── logo.html
 │   └── thumbnail.html
 ├── scripts/
 │   └── tracker.py
